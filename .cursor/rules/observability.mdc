@@ -1,0 +1,32 @@
+---
+description: RAG evals via Phoenix, async Healer with Dagster GraphQL, circuit breaker for Aegis-RAG monitoring
+globs: "monitoring/**/*.py"
+alwaysApply: false
+---
+
+# Self-Healing & Monitoring (Aegis-RAG `monitoring/`)
+
+## Requirements
+
+1. **Arize Phoenix — RAG evals**  
+   All RAG evaluation runs must report **faithfulness** and **relevancy** scores through Arize Phoenix (or the project’s Phoenix client abstraction). Do not claim “eval complete” without both metrics recorded for each evaluated sample or aggregate.
+
+2. **Healer worker — async + Dagster GraphQL**  
+   The **Healer** worker must be implemented as an **`async` function** (or async entrypoint that delegates to one) and use Dagster’s **GraphQL client** for introspection, triggering, or status checks — not raw REST guesses unless GraphQL is unavailable and documented as an exception.
+
+3. **Circuit breaker**  
+   If **healing fails three consecutive times** (same failure class or any hard failure per project definition — document in code):  
+   - **Alert SRE** via `logger` at **ERROR** (or CRITICAL) with a clear `"SRE"` keyword and structured context (`failure_count`, `last_error`, `run_id`).  
+   - **Stop the healing loop** — do not spin forever; require explicit reset or new deployment.
+
+## Best practices
+
+- Reset the failure counter only after a successful healing cycle or a defined health window.  
+- Attach Phoenix trace/run IDs to Healer logs for cross-system debugging.  
+- Keep GraphQL queries in named constants or small modules for reviewability.
+
+## Quick checklist
+
+- [ ] Faithfulness + relevancy in Phoenix for RAG evals  
+- [ ] Healer is async and uses Dagster GraphQL client  
+- [ ] After 3 failures: SRE log + loop exit

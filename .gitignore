@@ -1,0 +1,35 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+dist/
+build/
+# Local env (never commit real keys). Keep .env.example tracked.
+.env*
+!.env.example
+
+# Keys / creds (if you drop them in-repo by mistake)
+*.pem
+*.p12
+*.key
+credentials.json
+*-credentials.json
+
+.dagster_runtime/
+*.sqlite3
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+wandb/
+.wandb/
+
+# Test / coverage outputs
+.coverage
+coverage.xml
+htmlcov/
+
+*.log
+.cache/
+
+.DS_Store

@@ -1,0 +1,39 @@
+---
+description: LlamaIndex AgentWorkflow, Weave tracing, prompts, and LLM error handling for Aegis-RAG core
+globs: "core/**/*.py"
+alwaysApply: false
+---
+
+# LlamaIndex Agentic Workflow (Aegis-RAG `core/`)
+
+Reasoning and orchestration in `core/` must follow a consistent agent and observability model.
+
+## Requirements
+
+1. **`AgentWorkflow`**  
+   Use LlamaIndex `AgentWorkflow` (or the project’s thin wrapper around it) for multi-step reasoning — not ad-hoc imperative chains scattered across modules unless justified and documented.
+
+2. **W&B Weave tracing**  
+   Every LLM call (chat, completion, embedding used in agent paths) must run inside `weave.trace()` (or an approved helper that always wraps with `weave.trace`) so inputs/outputs and latency are captured in Weave.
+
+3. **Prompt separation**  
+   - System, user, and tool-instruction strings live in `prompts.py` (or a `prompts/` package) as named constants or small builder functions **or** are loaded from Weave prompt objects.  
+   - Do not inline large prompt blobs inside agent control flow.
+
+4. **Explicit LLM error handling**  
+   Catch and handle at boundaries:  
+   - **`RateLimitError`** — backoff, retry with jitter, or degrade with circuit-style limits; never swallow silently.  
+   - **`ContextWindowExceeded`** — reduce context (summarize, truncate with policy), switch model, or fail with a clear operator-facing message.
+
+## Best practices
+
+- Keep `AgentWorkflow` configuration (tools, LLM id, timeout) in one place per workflow variant.  
+- Log correlation IDs from Dagster or request context into Weave attributes when available.  
+- Unit-test prompt builders without calling live LLMs.
+
+## Quick checklist
+
+- [ ] Agent entrypoints use `AgentWorkflow`  
+- [ ] All LLM paths wrapped with `weave.trace()`  
+- [ ] Prompts in `prompts.py` / Weave, not inline  
+- [ ] `RateLimitError` and `ContextWindowExceeded` handled explicitly

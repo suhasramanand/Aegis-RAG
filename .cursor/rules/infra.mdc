@@ -1,0 +1,34 @@
+---
+description: uv, Docker health/restart policies, pinned images for Aegis-RAG infrastructure
+globs: "docker-compose.yml,pyproject.toml,terraform/**/*"
+alwaysApply: false
+---
+
+# Production Infrastructure (Aegis-RAG)
+
+Applies when editing `docker-compose.yml`, `pyproject.toml`, or anything under `terraform/`.
+
+## Requirements
+
+1. **`uv` only**  
+   Use **`uv`** for dependency management (`uv add`, `uv lock`, `uv sync`, etc.). **Do not** introduce `pip install` in docs, CI, or Dockerfiles as the primary installer — align install layers with `uv` per project conventions.
+
+2. **Docker Compose — health and restart**  
+   Every **service** in `docker-compose.yml` must define:  
+   - An explicit **`healthcheck`** (`test`, `interval`, `timeout`, `retries` as appropriate).  
+   - **`restart: always`** for production-oriented stacks (or document why a service is excluded in a review comment).
+
+3. **Pinned images**  
+   All container images must use **immutable references**: digest (`image: repo/name@sha256:...`) or **specific version tags** (`v1.2.3`, `3.12.1-bookworm`). **Never** use `:latest` or other floating tags in committed compose or Terraform ECS/Kubernetes image fields.
+
+## Best practices
+
+- Regenerate lockfiles with `uv` after dependency changes; keep `pyproject.toml` and lockfile in sync.  
+- Health checks should validate the real port/process (HTTP `/health`, Redis `PING`, etc.).  
+- In Terraform, wire image digests from CI variables or a pin file updated by automation.
+
+## Quick checklist
+
+- [ ] No new `pip`-first install paths  
+- [ ] Each compose service: `healthcheck` + `restart: always`  
+- [ ] No `:latest`; images pinned by digest or version tag

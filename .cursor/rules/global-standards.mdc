@@ -1,0 +1,39 @@
+---
+description: Aegis-RAG global Python standards — typing, architecture, logging, validation
+globs: "**/*.py"
+alwaysApply: true
+---
+
+# Global Python Standards (Aegis-RAG)
+
+Apply these rules to **all** Python code in this repository.
+
+## Requirements
+
+1. **Type hints (PEP 484)**  
+   Every function and public method must have explicit parameter and return types. Use `typing` / built-in generics (`list[str]`, `dict[str, Any]`) and `Protocol` / `TypedDict` where structure matters.
+
+2. **Functional core, imperative shell**  
+   - **Core**: Pure functions — deterministic given inputs, no hidden IO, no global mutable state.  
+   - **Shell**: Thin adapters at boundaries (files, network, DB, env) that call the core.  
+   - Prefer injecting dependencies (clients, paths) into shell layers rather than importing side-effecting modules inside pure logic.
+
+3. **Logging**  
+   Each module must define `logger = logging.getLogger(__name__)` (or a namespaced child) and use it for operational messages — never bare `print()` for runtime diagnostics.
+
+4. **Pydantic V2**  
+   - All structured data crossing boundaries (API payloads, config, pipeline records) must use Pydantic v2 models or `TypeAdapter`.  
+   - Settings must use `pydantic_settings.BaseSettings` (or project equivalent) with validated fields — not raw `os.environ` reads scattered through code.
+
+## Best practices
+
+- Run `mypy` (or the project type checker) on changed modules before merge; fix new violations in the same PR.  
+- When a function must perform IO, keep the IO in a small wrapper and pass parsed/validated Pydantic models into pure helpers.  
+- Use `model_config = ConfigDict(...)` and field validators consistent with the rest of Aegis-RAG; avoid v1 `@validator` patterns.
+
+## Quick checklist
+
+- [ ] Full annotations on new/changed function signatures  
+- [ ] Business logic testable without mocking the network  
+- [ ] `logger` defined at module level  
+- [ ] New config/settings keys validated with Pydantic v2

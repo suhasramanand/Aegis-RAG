@@ -1,0 +1,110 @@
+# Local-first stack: Qdrant + Phoenix + Dagster (SQLite DAGSTER_HOME on a volume).
+# FastAPI runs on the host: `uv run uvicorn api.main:app --host 127.0.0.1 --port 8000`
+#
+# Image pins: use immutable tags (infra rules — avoid :latest).
+
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.12.5
+    restart: always
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_storage:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  phoenix:
+    image: arizephoenix/phoenix:version-13.20.0
+    restart: always
+    ports:
+      - "6006:6006"
+    environment:
+      - PHOENIX_WORKING_DIR=/phoenix/data
+    volumes:
+      - phoenix_data:/phoenix/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:6006/')",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
+
+  dagster-webserver:
+    image: ghcr.io/astral-sh/uv:python3.11-bookworm-slim
+    restart: always
+    working_dir: /app
+    volumes:
+      - .:/app
+      - dagster_home_vol:/dagster_home_data
+    environment:
+      DAGSTER_HOME: /dagster_home_data
+      PYTHONPATH: /app
+      # Pass through API keys when materializing assets
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-aegis_documents}
+      RAW_DOCS_DIR: ${RAW_DOCS_DIR:-./data/raw_docs}
+      DOCS_SEED_URLS: ${DOCS_SEED_URLS:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-3-small}
+      SPARSE_MODEL: ${SPARSE_MODEL:-Qdrant/bm25}
+    command: >
+      sh -c "uv sync --frozen --all-extras &&
+             dagster-webserver -h 0.0.0.0 -p 3000 -w workspace.yaml"
+    ports:
+      - "3000:3000"
+    depends_on:
+      qdrant:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/server_info')",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+
+  dagster-daemon:
+    image: ghcr.io/astral-sh/uv:python3.11-bookworm-slim
+    restart: always
+    working_dir: /app
+    volumes:
+      - .:/app
+      - dagster_home_vol:/dagster_home_data
+    environment:
+      DAGSTER_HOME: /dagster_home_data
+      PYTHONPATH: /app
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-aegis_documents}
+      RAW_DOCS_DIR: ${RAW_DOCS_DIR:-./data/raw_docs}
+      DOCS_SEED_URLS: ${DOCS_SEED_URLS:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-3-small}
+      SPARSE_MODEL: ${SPARSE_MODEL:-Qdrant/bm25}
+    command: >
+      sh -c "uv sync --frozen --all-extras &&
+             dagster-daemon run"
+    depends_on:
+      dagster-webserver:
+        condition: service_healthy
+
+volumes:
+  qdrant_storage:
+  phoenix_data:
+  dagster_home_vol:

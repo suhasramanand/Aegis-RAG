@@ -1,0 +1,38 @@
+---
+description: Dagster asset governance for Aegis-RAG — versions, context, idempotency, AssetKeys
+globs: "assets/**/*.py"
+alwaysApply: false
+---
+
+# Dagster Asset Governance (Aegis-RAG)
+
+Rules enforce reproducibility and operability for Dagster assets under `assets/`.
+
+## Requirements
+
+1. **`@dg.asset` and `code_version`**  
+   Every asset must be defined with `@dg.asset` and an explicit `code_version` (string or callable that returns a string) so materializations are traceable to logic revisions.
+
+2. **`AssetExecutionContext`**  
+   - Obtain context as the first parameter (or named `context`) typed as `AssetExecutionContext` (or project alias).  
+   - Use `context.log` for all logging — not module-level `logger` alone for asset run output when context is available.  
+   - Emit quality-lineage metadata with `context.add_output_metadata(...)` (row counts, hashes, model IDs, slice keys, etc.).
+
+3. **Idempotency**  
+   The same inputs (partition keys, upstream versions, config) must yield the same logical output. Avoid wall-clock randomness, unordered iteration affecting outputs, or append-only writes without deterministic keys. Prefer overwrite-or-merge semantics documented in the asset docstring.
+
+4. **Centralized `AssetKey` registry**  
+   Never scatter string literals for asset keys. Define keys in a single registry module (e.g. `AssetKeys` or `aegis_rag.assets.keys`) and reference `AssetKey` instances from there for deps, selections, and sensors.
+
+## Best practices
+
+- Document idempotency assumptions and non-goals in the asset docstring.  
+- When partitioning, tie `code_version` or upstream asset versions to the partition spec so stale code is visible.  
+- Use metadata keys consistent across assets (`num_rows`, `content_hash`, `embedding_model`) for cross-asset dashboards.
+
+## Quick checklist
+
+- [ ] `@dg.asset(..., code_version=...)` on every new asset  
+- [ ] `context.log` + `context.add_output_metadata` where useful  
+- [ ] Idempotent write pattern verified (re-run safe)  
+- [ ] All `AssetKey` references go through the registry

@@ -1,0 +1,27 @@
+# Example TrueFoundry-style service manifest (adjust to your org's schema after UI export).
+# Deploy: tfy apply -f deploy/truefoundry.service.yaml
+apiVersion: serving.truefoundry.io/v1
+kind: Service
+metadata:
+  name: aegis-rag-api
+spec:
+  image:
+    dockerfile_path: deploy/Dockerfile.api
+    build_context: .
+  ports:
+    - container_port: 8000
+      protocol: TCP
+  command:
+    - uv
+    - run
+    - uvicorn
+    - api.main:app
+    - --host
+    - "0.0.0.0"
+    - --port
+    - "8000"
+  resources:
+    cpu_request: "0.2"
+    cpu_limit: "0.5"
+    memory_request: "512Mi"
+    memory_limit: "1Gi"

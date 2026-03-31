@@ -1,0 +1,5 @@
+load_from:
+  - python_module:
+      module_name: dagster_home.definitions
+      attribute: defs
+      location_name: aegis_loader

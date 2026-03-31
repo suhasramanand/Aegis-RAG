@@ -1,0 +1,7 @@
+# Optional reference image for Dagster (compose uses uv image + bind mount by default).
+FROM ghcr.io/astral-sh/uv:python3.11-bookworm-slim
+WORKDIR /app
+ENV PYTHONPATH=/app
+COPY pyproject.toml uv.lock workspace.yaml ./
+COPY dagster_home ./dagster_home/
+RUN uv sync --frozen --all-extras
